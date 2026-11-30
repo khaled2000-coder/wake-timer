@@ -1,0 +1,26 @@
+﻿name: wake-boxes
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install instabox
+        run: npm install -g instabox
+      - name: Wake sleeping boxes
+        env:
+          K1: ${{ secrets.KEY1 }}
+          K2: ${{ secrets.KEY2 }}
+          K3: ${{ secrets.KEY3 }}
+        run: |
+          for pair in "K1:box-5638f9" "K2:box-two" "K3:box-three"; do
+            var="${pair%%:*}"; box="${pair##*:}"
+            export INSTABOX_API_KEY="${!var}"
+            state=$(instabox get "$box" --json 2>/dev/null | grep -m1 '"state"' | sed 's/.*: "\(.*\)".*/\1/')
+            echo "$box state=$state"
+            if [ "$state" != "running" ]; then
+              instabox wake "$box" 2>&1 | tail -2 || true
+            fi
+          done
